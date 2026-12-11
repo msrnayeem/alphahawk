@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+audit.log
+KILL_SWITCH
+data/
+market.duckdb
+market.duckdb.*
+reports/

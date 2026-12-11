@@ -1,0 +1,13 @@
+ccxt>=4.4.0
+openai>=1.50.0
+python-dotenv>=1.0.1
+rich>=13.9.0
+fastapi>=0.115.0
+uvicorn>=0.30.0
+duckdb>=2.0.1
+pandas>=3.1.2
+numpy>=2.5.5
+quantstats>=0.0.86
+apscheduler>=3.11.3
+TA-Lib>=0.8.4
+websockets>=13

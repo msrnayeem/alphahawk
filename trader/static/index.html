@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Binance AI Trader</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#131722; --panel2:#1a2030; --line:#222a3a;
+    --text:#e6e9ef; --muted:#8b93a7; --accent:#f0b90b;
+    --blue:#4c8dff; --red:#ff5c5c; --green:#2ecc71;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);
+       font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial}
+  header{display:flex;align-items:center;gap:12px;padding:12px 18px;
+         background:var(--panel);border-bottom:1px solid var(--line)}
+  .logo{font-weight:800;color:var(--accent);letter-spacing:.02em}
+  .badge{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase}
+  .badge.paper{background:rgba(76,141,255,.15);color:var(--blue);border:1px solid rgba(76,141,255,.4)}
+  .badge.testnet{background:rgba(240,185,11,.12);color:var(--accent);border:1px solid rgba(240,185,11,.4)}
+  .badge.live{background:rgba(255,92,92,.15);color:var(--red);border:1px solid rgba(255,92,92,.5)}
+  .spacer{flex:1}
+  main{flex:1;display:flex;min-height:0}
+  #left{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  #markets{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px;padding:8px;
+           background:var(--bg);border-bottom:1px solid var(--line);
+           grid-auto-rows:300px;align-content:start;
+           max-height:74vh;overflow-y:auto}
+  .mkt{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+       overflow:hidden;display:flex;flex-direction:column;min-width:0;min-height:0}
+  .mkt-head{display:flex;align-items:center;justify-content:space-between;
+            padding:6px 10px;font-size:12px;border-bottom:1px solid var(--line);gap:8px}
+  .mkt-head .name{font-weight:700}
+  .mkt-head .src{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+  .mkt-head .price{font-variant-numeric:tabular-nums}
+  .mkt-chart{height:270px;min-height:270px;flex:0 0 auto}
+  #chat{flex:1;display:flex;flex-direction:column;min-width:0}
+  #messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:80%;padding:10px 13px;border-radius:14px;line-height:1.45;
+       white-space:pre-wrap;overflow-wrap:anywhere}
+  .msg.user{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+  .msg.agent{align-self:flex-start;background:var(--panel2);border:1px solid #263047;border-bottom-left-radius:4px}
+  .msg.sys{align-self:center;color:var(--muted);font-size:12px;background:transparent}
+  footer{padding:10px 14px;border-top:1px solid var(--line);background:var(--panel)}
+  .composer{display:flex;gap:10px}
+  input{flex:1;padding:11px 13px;border-radius:10px;border:1px solid #2a3346;
+        background:#0f1420;color:var(--text);font-size:15px;outline:none}
+  input:focus{border-color:var(--blue)}
+  button{padding:11px 18px;border-radius:10px;border:0;background:var(--accent);
+         color:#111;font-weight:800;cursor:pointer}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid #2a3346;font-weight:600}
+  aside#status{width:290px;border-left:1px solid var(--line);background:var(--panel);
+               padding:16px;overflow-y:auto}
+  aside h3{margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;
+      border-bottom:1px dashed var(--line);font-size:13px}
+  .kv span:first-child{color:var(--muted)}
+  @media(max-width:820px){aside#status{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">▲ Binance AI Trader</div>
+  <div id="modeBadge" class="badge paper">paper</div>
+  <div class="spacer"></div>
+  <button class="ghost" id="resetBtn">reset chat</button>
+</header>
+<main>
+  <div id="left">
+    <div id="markets"></div>
+    <section id="chat">
+      <div id="messages">
+        <div class="msg sys">Paper mode — no real orders. Ask for status, a signal, or a trade.</div>
+      </div>
+      <footer>
+        <form class="composer" id="form">
+          <input id="input" autocomplete="off" placeholder="e.g. check the signal for DOGE/USDT" />
+          <button id="send" type="submit">Send</button>
+        </form>
+      </footer>
+    </section>
+  </div>
+  <aside id="status">
+    <h3>Account</h3>
+    <div id="statusBody">loading…</div>
+    <h3 style="margin-top:18px">Trading signal · DOGE/USDT</h3>
+    <div id="signalBody">loading…</div>
+  </aside>
+</main>
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+  const messages = document.getElementById('messages');
+  const form = document.getElementById('form');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+  const statusBody = document.getElementById('statusBody');
+  const signalBody = document.getElementById('signalBody');
+  const modeBadge = document.getElementById('modeBadge');
+
+  const MARKETS = [
+    { key: 'BTC',  label: 'BTC/USDT',  symbol: 'BTC/USDT',  source: 'spot' },
+    { key: 'ETH',  label: 'ETH/USDT',  symbol: 'ETH/USDT',  source: 'spot' },
+    { key: 'ETC',  label: 'ETC/USDT',  symbol: 'ETC/USDT',  source: 'spot' },
+    { key: 'PAXG', label: 'PAXG/USDT', symbol: 'PAXG/USDT', source: 'spot' },
+    { key: 'NVDA', label: 'NVDA',      symbol: 'NVDA',      source: 'yahoo' },
+    { key: 'GOLD', label: 'GOLD (GC=F)', symbol: 'GC=F',    source: 'yahoo' },
+  ];
+
+  function add(role, text) {
+    const el = document.createElement('div');
+    el.className = 'msg ' + role;
+    el.textContent = text;
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
+    return el;
+  }
+
+  async function refreshStatus() {
+    try {
+      const res = await fetch('/api/status');
+      const s = await res.json();
+      const risk = s.risk || {};
+      const bal = s.balance || {};
+      if (s.live) { modeBadge.className = 'badge live'; modeBadge.textContent = 'live'; }
+      else if (s.dry_run) { modeBadge.className = 'badge paper'; modeBadge.textContent = 'paper'; }
+      else { modeBadge.className = 'badge testnet'; modeBadge.textContent = 'testnet'; }
+      const equity = bal.equity_usdt ?? bal.total_usdt ?? '—';
+      statusBody.innerHTML = `
+        <div class="kv"><span>Equity</span><span>${equity} USDT</span></div>
+        <div class="kv"><span>Positions</span><span>${(s.positions || []).length}</span></div>
+        <div class="kv"><span>Orders today</span><span>${risk.orders_today ?? '—'} / ${risk.max_orders_per_day ?? '—'}</span></div>
+        <div class="kv"><span>Halted</span><span>${risk.halted ? 'YES' : 'no'}</span></div>
+        <div class="kv"><span>Kill switch</span><span>${risk.kill_switch ? 'ON' : 'off'}</span></div>
+        <div class="kv"><span>Tradable</span><span>${(risk.symbols || []).join(', ')}</span></div>
+      `;
+    } catch (err) { statusBody.textContent = 'status unavailable'; }
+  }
+
+  function renderSignal(sig) {
+    if (!sig) { signalBody.textContent = 'unavailable'; return; }
+    const color = sig.side === 'long' ? 'var(--green)' : 'var(--muted)';
+    signalBody.innerHTML = `
+      <div class="kv"><span>Side</span><span style="color:${color};font-weight:700">${sig.side}</span></div>
+      <div class="kv"><span>Price</span><span>${sig.price}</span></div>
+      <div class="kv"><span>Trend</span><span>${sig.trend}</span></div>
+      <div class="kv"><span>RSI</span><span>${sig.rsi ?? '—'}</span></div>
+      <div class="kv"><span>EMA 20/50</span><span>${sig.ema_fast} / ${sig.ema_slow}</span></div>
+      <div class="kv"><span>Stop</span><span>${sig.stop}</span></div>
+      <div class="kv"><span>Target</span><span>${sig.target}</span></div>
+      <div class="kv"><span>Size</span><span>${sig.qty} (~$${sig.notional_usd})</span></div>
+      <div class="kv"><span>Reason</span><span style="text-align:right">${sig.reason}</span></div>
+    `;
+  }
+
+  async function loadSignal() {
+    try {
+      const res = await fetch('/api/signal?symbol=DOGE/USDT&timeframe=1h');
+      const d = await res.json();
+      renderSignal(d.signal);
+    } catch (err) { signalBody.textContent = 'signal unavailable'; }
+  }
+
+  const charts = {};
+
+  function createPanel(m) {
+    const card = document.createElement('div');
+    card.className = 'mkt';
+    card.innerHTML = `
+      <div class="mkt-head">
+        <span class="name">${m.label}</span>
+        <span class="src">${m.source}</span>
+        <span class="price" id="px-${m.key}">—</span>
+      </div>
+      <div class="mkt-chart" id="ch-${m.key}"></div>`;
+    document.getElementById('markets').appendChild(card);
+
+    const el = card.querySelector('.mkt-chart');
+    const chart = LightweightCharts.createChart(el, {
+      width: el.clientWidth || 360, height: Math.max(100, el.clientHeight || 270),
+      layout: { background: { color: '#131722' }, textColor: '#8b93a7' },
+      grid: { vertLines: { color: '#1b2230' }, horzLines: { color: '#1b2230' } },
+      rightPriceScale: { borderColor: '#222a3a' },
+      timeScale: { borderColor: '#222a3a', timeVisible: true, secondsVisible: false },
+      crosshair: { mode: 0 },
+    });
+    const candles = chart.addCandlestickSeries({
+      upColor: '#2ecc71', downColor: '#ff5c5c', borderVisible: false,
+      wickUpColor: '#2ecc71', wickDownColor: '#ff5c5c',
+    });
+    const fast = chart.addLineSeries({ color: '#f0b90b', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const slow = chart.addLineSeries({ color: '#4c8dff', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth, height: Math.max(100, el.clientHeight || 270) })).observe(el);
+    charts[m.key] = { chart, candles, fast, slow };
+  }
+
+  async function loadMarket(m) {
+    const c = charts[m.key];
+    if (!c) return;
+    const q = new URLSearchParams({ symbol: m.symbol, source: m.source, timeframe: '1h' });
+    if (m.source === 'yahoo') q.set('range', '1mo'); else q.set('limit', '300');
+    try {
+      const res = await fetch('/api/chart?' + q.toString());
+      const d = await res.json();
+      if (!d.candles || !d.candles.length) { document.getElementById('px-' + m.key).textContent = 'n/a'; return; }
+      c.candles.setData(d.candles);
+      c.fast.setData(d.ema_fast);
+      c.slow.setData(d.ema_slow);
+      c.chart.timeScale().fitContent();
+      const nf = d.ema_fast, ns = d.ema_slow;
+      c.prevFast = nf.length >= 2 ? nf[nf.length - 2].value : null;
+      c.prevSlow = ns.length >= 2 ? ns[ns.length - 2].value : null;
+      c.curFast = nf.length ? nf[nf.length - 1].value : null;
+      c.curSlow = ns.length ? ns[ns.length - 1].value : null;
+      c.lastTime = d.candles.length ? d.candles[d.candles.length - 1].time : null;
+      const last = Number(d.candles[d.candles.length - 1].close);
+      document.getElementById('px-' + m.key).textContent =
+        last.toLocaleString(undefined, { maximumFractionDigits: 4 });
+    } catch (err) {
+      document.getElementById('px-' + m.key).textContent = 'err';
+    }
+  }
+
+  function loadAll() { MARKETS.forEach(loadMarket); }
+
+  let stream;
+  function connectStream() {
+    try {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      stream = new WebSocket(`${proto}://${location.host}/ws/market`);
+      stream.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          const c = charts[msg.key];
+          if (!c || !msg.candle) return;
+          const t = msg.candle.time;
+          if (c.lastTime !== t) {
+            if (c.curFast != null) c.prevFast = c.curFast;
+            if (c.curSlow != null) c.prevSlow = c.curSlow;
+            c.lastTime = t;
+          }
+          c.candles.update(msg.candle);
+          if (c.prevFast != null && c.prevFast !== undefined) {
+            c.curFast = msg.candle.close * (2 / 21) + c.prevFast * (1 - 2 / 21);
+            c.fast.update({ time: t, value: c.curFast });
+          }
+          if (c.prevSlow != null && c.prevSlow !== undefined) {
+            c.curSlow = msg.candle.close * (2 / 51) + c.prevSlow * (1 - 2 / 51);
+            c.slow.update({ time: t, value: c.curSlow });
+          }
+          const px = document.getElementById('px-' + msg.key);
+          if (px) px.textContent = Number(msg.candle.close).toLocaleString(undefined, { maximumFractionDigits: 4 });
+        } catch (e) { /* ignore stale tick */ }
+      };
+      stream.onclose = () => setTimeout(connectStream, 3000);
+      stream.onerror = () => { try { stream.close(); } catch (e) {} };
+    } catch (e) {
+      setTimeout(connectStream, 3000);
+    }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    add('user', text);
+    const pending = add('agent', '…thinking');
+    sendBtn.disabled = true;
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+      const data = await res.json();
+      pending.textContent = data.ok ? data.reply : ('Error: ' + (data.error || 'unknown'));
+    } catch (err) {
+      pending.textContent = 'Network error: ' + err;
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+      refreshStatus();
+      loadSignal();
+      loadAll();
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', async () => {
+    await fetch('/api/reset', { method: 'POST' });
+    messages.innerHTML = '<div class="msg sys">Conversation reset.</div>';
+  });
+
+  if (window.LightweightCharts) {
+    MARKETS.forEach(createPanel);
+    loadAll();
+    connectStream();
+  } else {
+    document.getElementById('markets').textContent = 'Chart library failed to load (offline?)';
+  }
+  refreshStatus();
+  loadSignal();
+  setInterval(refreshStatus, 15000);
+  setInterval(loadSignal, 30000);
+  setInterval(loadAll, 60000);
+  input.focus();
+</script>
+</body>
+</html>

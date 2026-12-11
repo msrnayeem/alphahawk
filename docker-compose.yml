@@ -1,0 +1,33 @@
+services:
+  trader:
+    build: .
+    image: binance-ai-trader:light
+    env_file:
+      - .env
+    environment:
+      # Writable location inside the container (persisted by the named volume).
+      AUDIT_FILE: /data/audit.log
+      KILL_SWITCH_FILE: /data/KILL_SWITCH
+    volumes:
+      - trader-data:/data
+    stdin_open: true
+    tty: true
+    restart: "no"
+
+  web:
+    build: .
+    image: binance-ai-trader:light
+    env_file:
+      - .env
+    environment:
+      AUDIT_FILE: /data/audit.log
+      KILL_SWITCH_FILE: /data/KILL_SWITCH
+    volumes:
+      - trader-data:/data
+    command: ["--web"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+volumes:
+  trader-data:
