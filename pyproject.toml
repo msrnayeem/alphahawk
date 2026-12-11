@@ -1,7 +1,7 @@
 [project]
-name = "binance-ai-trader"
+name = "alphahawk"
 version = "0.1.0"
-description = "Autonomous LLM-driven Binance USD-M futures trading assistant with hard risk limits."
+description = "AI-assisted Binance USD-M futures dashboard with live charts, an LLM operator, and hard risk limits."
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "ccxt>=4.4.0",

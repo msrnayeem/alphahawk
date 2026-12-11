@@ -156,7 +156,7 @@ async def lifespan(app: FastAPI):
         await streamer.stop()
 
 
-app = FastAPI(title="Binance AI Trader", lifespan=lifespan)
+app = FastAPI(title="AlphaHawk", lifespan=lifespan)
 
 
 class ChatIn(BaseModel):

@@ -1,7 +1,7 @@
 services:
   trader:
     build: .
-    image: binance-ai-trader:light
+    image: alphahawk:latest
     env_file:
       - .env
     environment:
@@ -16,7 +16,7 @@ services:
 
   web:
     build: .
-    image: binance-ai-trader:light
+    image: alphahawk:latest
     env_file:
       - .env
     environment:
